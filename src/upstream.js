@@ -15,12 +15,24 @@ export function validateBaseUrl(value) {
   return url;
 }
 
+// Claude Code sends this tool search beta name when a host such as Claude Desktop manages its provider.
+// Copilot rejects the name but accepts the first-party name for the same defer_loading and tool_reference support.
+const REJECTED_TOOL_SEARCH_BETA = 'tool-search-tool-2025-10-19';
+const COPILOT_TOOL_SEARCH_BETA = 'advanced-tool-use-2025-11-20';
+
+function copilotBetas(value) {
+  const betas = value.split(',').map(beta => beta.trim());
+  if (!betas.includes(REJECTED_TOOL_SEARCH_BETA)) return value;
+  const renamed = betas.map(beta => beta === REJECTED_TOOL_SEARCH_BETA ? COPILOT_TOOL_SEARCH_BETA : beta);
+  return [...new Set(renamed)].filter(Boolean).join(',');
+}
+
 function anthropicHeaders(headers = {}) {
   const result = { 'anthropic-version': '2023-06-01' };
   for (const [name, value] of Object.entries(headers)) {
     const key = name.toLowerCase();
     if (['anthropic-version', 'anthropic-beta'].includes(key) && typeof value === 'string' && value.trim()) {
-      result[key] = value;
+      result[key] = key === 'anthropic-beta' ? copilotBetas(value) : value;
     }
   }
   return result;

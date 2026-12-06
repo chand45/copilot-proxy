@@ -104,6 +104,30 @@ test('Messages forwards native payloads with allowlisted headers and Copilot aut
   assert.deepEqual(body, original);
 });
 
+test('Messages renames the tool search beta Copilot rejects and leaves other betas unchanged', async () => {
+  const calls = [];
+  const upstream = createCopilotUpstream({
+    auth: { getAuth: async () => ({ apiKey: 'fake-copilot-token', baseUrl: 'https://api.individual.githubcopilot.com' }) },
+    headersForRequest: () => ({}),
+    fetchImpl: async (url, init) => {
+      calls.push(new Headers(init.headers).get('anthropic-beta'));
+      return Response.json({ type: 'message', content: [] });
+    },
+  });
+  for (const beta of [
+    'effort-2025-11-24, tool-search-tool-2025-10-19',
+    'tool-search-tool-2025-10-19,advanced-tool-use-2025-11-20',
+    'advanced-tool-use-2025-11-20, effort-2025-11-24',
+  ]) {
+    await upstream.messages({ model: 'claude-test', messages: [] }, new AbortController().signal, { headers: { 'anthropic-beta': beta } });
+  }
+  assert.deepEqual(calls, [
+    'effort-2025-11-24,advanced-tool-use-2025-11-20',
+    'advanced-tool-use-2025-11-20',
+    'advanced-tool-use-2025-11-20, effort-2025-11-24',
+  ]);
+});
+
 test('Messages defaults its version, leaves beta opt-in, and returns native SSE unchanged', async () => {
   const calls = [];
   const sse = 'event: message_start\ndata: {"type":"message_start","message":{"id":"msg_1"}}\n\nevent: future_event\ndata: {"type":"future_event","opaque":true}\n\nevent: message_stop\ndata: {"type":"message_stop"}\n\n';
